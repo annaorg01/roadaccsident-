@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת ניתוח תאונות דרכים - Code-Cal</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+    <!-- Leaflet CSS and JS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #F6F7FB;
+            min-height: 100vh;
+            direction: rtl;
+        }
+
+        /* Monday-style Header */
+        .header {
+            background: white;
+            padding: 16px 24px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header h1 {
+            font-size: 22px;
+            font-weight: 400;
+            color: #323338;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #0073EA 0%, #005FCC 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+        }
+
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px 24px;
+        }
+
+        /* Monday-style Cards */
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s;
+        }
+
+        .card:hover {
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #323338;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Upload Area - Monday Style */
+        .upload-area {
+            background: linear-gradient(135deg, #FF158A 0%, #FF5E9F 100%);
+            border-radius: 8px;
+            padding: 48px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: white;
+            border: 3px dashed rgba(255, 255, 255, 0.4);
+        }
+
+        .upload-area:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(255, 21, 138, 0.3);
+            border-color: rgba(255, 255, 255, 0.8);
+        }
+
+        .upload-area.dragover {
+            background: linear-gradient(135deg, #FF5E9F 0%, #FF158A 100%);
+            border-color: white;
+        }
+
+        .upload-icon {
+            font-size: 56px;
+            margin-bottom: 16px;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.1));
+        }
+
+        .upload-text {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .upload-subtext {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-info {
+            background: #F6F7FB;
+            padding: 16px 20px;
+            border-radius: 8px;
+            margin-top: 16px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .file-info.show {
+            display: flex;
+        }
+
+        .file-details {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .file-icon {
+            width: 40px;
+            height: 40px;
+            background: #0073EA;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #323338;
+            font-size: 16px;
+        }
+
+        .file-size {
+            color: #676879;
+            font-size: 14px;
+        }
+
+        /* Monday-style Buttons */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: #0073EA;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #005FCC;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 115, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #FF158A;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #E6006B;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 21, 138, 0.3);
+        }
+
+        .btn-success {
+            background: #00CA72;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #00A85A;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 202, 114, 0.3);
+        }
+
+        .btn-ai {
+            background: linear-gradient(135deg, #5559DF 0%, #7B61FF 100%);
+            color: white;
+            font-size: 18px;
+            padding: 14px 28px;
+        }
+
+        .btn-ai:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(85, 89, 223, 0.4);
+        }
+
+        .btn-danger {
+            background: #FF3838;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #E62E2E;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            display: none;
+        }
+
+        .control-panel.show {
+            display: block;
+        }
+
+        .control-group {
+            margin-bottom: 24px;
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: 600;
+            color: #323338;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+
+        .multi-select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #E6E9EF;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            color: #323338;
+            transition: border-color 0.3s;
+        }
+
+        .multi-select:focus {
+            outline: none;
+            border-color: #0073EA;
+        }
+
+        .selected-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .selected-item {
+            background: #E6F3FF;
+            color: #0073EA;
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .selected-item button {
+            background: none;
+            border: none;
+            color: #0073EA;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 0;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background 0.3s;
+        }
+
+        .selected-item button:hover {
+            background: rgba(0, 115, 234, 0.1);
+        }
+
+        /* Filters */
+        .filters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .filter-item label {
+            display: block;
+            font-weight: 500;
+            color: #676879;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+
+        .filter-item select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #E6E9EF;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            color: #323338;
+        }
+
+        /* Stats Grid - Monday Style */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s;
+            border-right: 4px solid transparent;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+        }
+
+        .stat-card.blue { border-right-color: #0073EA; }
+        .stat-card.red { border-right-color: #FF3838; }
+        .stat-card.orange { border-right-color: #FDAB3D; }
+        .stat-card.green { border-right-color: #00CA72; }
+        .stat-card.purple { border-right-color: #5559DF; }
+        .stat-card.pink { border-right-color: #FF158A; }
+
+        .stat-card h3 {
+            font-size: 14px;
+            font-weight: 500;
+            color: #676879;
+            margin-bottom: 8px;
+        }
+
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #323338;
+            margin-bottom: 4px;
+        }
+
+        .stat-card .subtitle {
+            font-size: 13px;
+            color: #676879;
+        }
+
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .chart-container h3 {
+            color: #323338;
+            margin-bottom: 16px;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        /* AI Insights Section - NEW! */
+        .ai-insights {
+            background: linear-gradient(135deg, #5559DF 0%, #7B61FF 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            box-shadow: 0 8px 24px rgba(85, 89, 223, 0.3);
+            display: none;
+        }
+
+        .ai-insights.show {
+            display: block;
+        }
+
+        .ai-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .ai-icon {
+            width: 36px;
+            height: 36px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .ai-title {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .ai-content {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 16px;
+            border-radius: 8px;
+            line-height: 1.6;
+            font-size: 14px;
+            white-space: pre-wrap;
+        }
+
+        .ai-loading {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+        }
+
+        .ai-spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+        }
+
+        /* Table - Monday Style */
+        .comparison-table {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .comparison-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .comparison-table th {
+            background: #F6F7FB;
+            color: #323338;
+            padding: 16px;
+            text-align: right;
+            font-weight: 600;
+            font-size: 14px;
+            border-bottom: 2px solid #E6E9EF;
+        }
+
+        .comparison-table td {
+            padding: 16px;
+            border-bottom: 1px solid #E6E9EF;
+            text-align: right;
+            color: #323338;
+        }
+
+        .comparison-table tr:hover {
+            background: #F6F7FB;
+        }
+
+        .comparison-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* District Badges */
+        .district-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .district-jerusalem { background: #FDAB3D; color: white; }
+        .district-north { background: #00CA72; color: white; }
+        .district-haifa { background: #0073EA; color: white; }
+        .district-center { background: #FF9000; color: white; }
+        .district-telaviv { background: #5559DF; color: white; }
+        .district-south { background: #FF3838; color: white; }
+
+        /* Success Message */
+        .success-message {
+            background: #00CA72;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0, 202, 114, 0.3);
+        }
+
+        .success-message.show {
+            display: flex;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        /* Loading & No Data */
+        .loading, .no-data {
+            text-align: center;
+            padding: 60px 20px;
+            color: #676879;
+        }
+
+        .spinner {
+            border: 4px solid #E6E9EF;
+            border-top: 4px solid #0073EA;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 24px;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                padding: 16px 20px;
+            }
+
+            .main-container {
+                padding: 20px;
+            }
+
+            .card {
+                padding: 20px;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-content">
+            <h1>
+                <div class="logo">🚗</div>
+                מערכת ניתוח תאונות דרכים
+            </h1>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <!-- Data Source Selection -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">📊 מקור הנתונים</div>
+            </div>
+            <div class="data-source-buttons" style="display: flex; gap: 16px; margin-bottom: 24px;">
+                <button class="btn btn-primary" id="uploadBtn" onclick="showUploadMode()">
+                    📁 העלאת קובץ CSV
+                </button>
+                <button class="btn btn-secondary" id="apiBtn" onclick="showApiMode()">
+                    🌐 טעינת נתונים מ-API
+                </button>
+            </div>
+
+            <!-- Upload Mode -->
+            <div id="uploadMode" style="display: block;">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">גרור ושחרר קובץ CSV כאן</div>
+                    <div class="upload-subtext">או לחץ לבחירת קובץ</div>
+                </div>
+                <input type="file" id="fileInput" accept=".csv">
+                <div class="file-info" id="fileInfo">
+                    <div class="file-details">
+                        <div class="file-icon">📄</div>
+                        <div>
+                            <div class="file-name" id="fileName"></div>
+                            <div class="file-size" id="fileSize"></div>
+                        </div>
+                    </div>
+                    <button class="btn btn-danger" onclick="removeFile()">🗑️ הסר</button>
+                </div>
+            </div>
+
+            <!-- API Mode -->
+            <div id="apiMode" style="display: none;">
+                <div class="upload-area" id="apiArea" style="background: linear-gradient(135deg, #5559DF 0%, #7B61FF 100%);">
+                    <div class="upload-icon">🌐</div>
+                    <div class="upload-text">טעינת נתונים מ-data.gov.il</div>
+                    <div class="upload-subtext">לחץ לטעינת כל נתוני התאונות</div>
+                </div>
+                <div class="api-info" style="background: #F6F7FB; padding: 16px 20px; border-radius: 8px; margin-top: 16px;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="width: 40px; height: 40px; background: #0073EA; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px;">📊</div>
+                        <div>
+                            <div style="font-weight: 600; color: #323338; font-size: 16px;">נתוני תאונות דרכים 2022</div>
+                            <div style="color: #676879; font-size: 14px;">מקור: משרד התחבורה והבטיחות בדרכים</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="success-message" id="successMessage">
+            <span style="font-size: 24px;">✅</span>
+            <span>הקובץ נטען בהצלחה! נמצאו <strong id="recordCount"></strong> רשומות</span>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="card control-panel" id="controlPanel">
+            <div class="card-header">
+                <div class="card-title">⚙️ בחירת רשויות וניתוח</div>
+            </div>
+
+            <div class="control-group">
+                <label for="municipalitySelect">בחר רשויות מקומיות להשוואה:</label>
+                <select id="municipalitySelect" class="multi-select" size="8" multiple></select>
+                <div id="selectedItems" class="selected-items"></div>
+            </div>
+
+            <div class="filters">
+                <div class="filter-item">
+                    <label>סנן לפי מחוז:</label>
+                    <select id="districtFilter">
+                        <option value="">כל המחוזות</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>סנן לפי סוג רשות:</label>
+                    <select id="typeFilter">
+                        <option value="">כל הסוגים</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>מינימום תאונות:</label>
+                    <select id="minAccidents">
+                        <option value="0">הכל</option>
+                        <option value="50">50+</option>
+                        <option value="100">100+</option>
+                        <option value="200">200+</option>
+                        <option value="500">500+</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-primary" onclick="analyzeData()">📊 נתח והשווה</button>
+                <button class="btn btn-secondary" onclick="clearSelection()">🔄 נקה בחירה</button>
+                <button class="btn btn-success" onclick="exportData()">📥 ייצא לקובץ</button>
+            </div>
+        </div>
+
+        <!-- AI Insights Section -->
+        <div class="ai-insights" id="aiInsights">
+            <div class="ai-header">
+                <div class="ai-icon">🤖</div>
+                <div class="ai-title">תובנות AI מתקדמות</div>
+            </div>
+            <div class="ai-content" id="aiContent">
+                <div class="ai-loading">
+                    <div class="ai-spinner"></div>
+                    <span>מייצר תובנות מתקדמות על הנתונים...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" style="display: none;">
+            <!-- Stats Grid -->
+            <div class="stats-grid" id="statsGrid"></div>
+
+            <!-- AI Insights Button -->
+            <div class="card" style="text-align: center; padding: 40px;">
+                <h3 style="margin-bottom: 16px; color: #323338;">רוצה תובנות מתקדמות על הנתונים?</h3>
+                <p style="margin-bottom: 24px; color: #676879;">קבל ניתוח מעמיק והמלצות מבוססות AI</p>
+                <button class="btn btn-ai" onclick="getAIInsights()">
+                    🤖 קבל תובנות AI
+                </button>
+            </div>
+
+            <!-- Charts Grid -->
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <h3>📊 השוואת סך תאונות</h3>
+                    <canvas id="accidentsChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>🚑 התפלגות נפגעים</h3>
+                    <canvas id="injuriesChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>📈 מדד תאונתיות</h3>
+                    <canvas id="indexChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>🚗 סוגי רכב</h3>
+                    <canvas id="vehicleChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Map Section -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">🗺️ מפת התפלגות תאונות דרכים</div>
+                </div>
+                <div id="accidentsMap" style="height: 500px; width: 100%; border-radius: 8px;"></div>
+            </div>
+
+            <!-- Comparison Table -->
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>רשות</th>
+                            <th>מחוז</th>
+                            <th>סך תאונות</th>
+                            <th>הרוגים</th>
+                            <th>פצועים קשה</th>
+                            <th>פצועים קל</th>
+                            <th>סך נפגעים</th>
+                            <th>מדד תאונתיות</th>
+                            <th>שטח (קמ״ר)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p style="font-size: 18px; font-weight: 500;">מעבד נתונים...</p>
+        </div>
+
+        <div id="noData" class="no-data">
+            <div style="font-size: 64px; margin-bottom: 16px;">📤</div>
+            <h2 style="color: #323338; margin-bottom: 12px;">אנא העלה קובץ CSV</h2>
+            <p>הקובץ צריך להכיל נתוני תאונות דרכים של רשויות מקומיות</p>
+        </div>
+    </div>
+
+    <script>
+        let allData = [];
+        let selectedMunicipalities = [];
+        let charts = {};
+
+        // Gemini API configuration
+        const API_KEY = "AIzaSyD7he1t-eLRUPOjUvbSfImIBLhKelaoQbw";
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${API_KEY}`;
+
+        // Data source mode management
+        function showUploadMode() {
+            document.getElementById('uploadMode').style.display = 'block';
+            document.getElementById('apiMode').style.display = 'none';
+            document.getElementById('uploadBtn').classList.add('btn-primary');
+            document.getElementById('uploadBtn').classList.remove('btn-secondary');
+            document.getElementById('apiBtn').classList.add('btn-secondary');
+            document.getElementById('apiBtn').classList.remove('btn-primary');
+            document.getElementById('noData').querySelector('h2').textContent = 'אנא העלה קובץ CSV';
+            document.getElementById('noData').querySelector('p').textContent = 'הקובץ צריך להכיל נתוני תאונות דרכים של רשויות מקומיות';
+        }
+
+        function showApiMode() {
+            document.getElementById('uploadMode').style.display = 'none';
+            document.getElementById('apiMode').style.display = 'block';
+            document.getElementById('uploadBtn').classList.add('btn-secondary');
+            document.getElementById('uploadBtn').classList.remove('btn-primary');
+            document.getElementById('apiBtn').classList.add('btn-primary');
+            document.getElementById('apiBtn').classList.remove('btn-secondary');
+            document.getElementById('noData').querySelector('h2').textContent = 'אנא טען נתונים מ-API';
+            document.getElementById('noData').querySelector('p').textContent = 'לחץ על כפתור הטעינה כדי לקבל נתוני תאונות דרכים מ-data.gov.il';
+        }
+
+        // API data loading
+        async function loadApiData() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('noData').style.display = 'none';
+            document.getElementById('successMessage').classList.remove('show');
+
+            try {
+                // First, get the total count to know how many records there are
+                const countResponse = await fetch('https://data.gov.il/api/3/action/datastore_search?resource_id=b17b1634-c001-4d37-96c6-a661b2ecd98c&limit=1');
+                const countData = await countResponse.json();
+                const totalRecords = countData.result.total;
+
+                console.log(`Loading ${totalRecords} records from API...`);
+
+                // Load all data in chunks (API has limit of 100,000 per request, but we'll use a reasonable chunk size)
+                const chunkSize = 10000;
+                let allRecords = [];
+                let offset = 0;
+
+                while (offset < totalRecords) {
+                    const limit = Math.min(chunkSize, totalRecords - offset);
+                    const url = `https://data.gov.il/api/3/action/datastore_search?resource_id=b17b1634-c001-4d37-96c6-a661b2ecd98c&limit=${limit}&offset=${offset}`;
+
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (data.result && data.result.records) {
+                        allRecords = allRecords.concat(data.result.records);
+                        console.log(`Loaded ${allRecords.length}/${totalRecords} records...`);
+                    } else {
+                        throw new Error('Invalid API response');
+                    }
+
+                    offset += limit;
+                }
+
+                // Convert API data to CSV-like format
+                allData = allRecords.map(record => ({
+                    MUNICIPAL: record.שם_ישוב || record.MUNICIPAL,
+                    DISTRICT: record.מחוז || record.DISTRICT,
+                    MUNITYPE: record.סוג_רשות || record.MUNITYPE,
+                    SUMACCIDEN: record.סהכ_תאונות || record.SUMACCIDEN || 0,
+                    DEAD: record.הרוגים || record.DEAD || 0,
+                    SEVER_INJ: record.פצועים_קשה || record.SEVER_INJ || 0,
+                    SLIGH_INJ: record.פצועים_קל || record.SLIGH_INJ || 0,
+                    INJTOTAL: record.סהכ_נפגעים || record.INJTOTAL || 0,
+                    ACC_INDEX: record.מדד_תאונתיות || record.ACC_INDEX || 0,
+                    AreaSQKM: record.שטח_בקמ_ר || record.AreaSQKM || 0,
+                    MOTORCYCLE: record.אופנועים || record.MOTORCYCLE || 0,
+                    TRUCK: record.משאיות || record.TRUCK || 0,
+                    BICYCLE: record.אופניים || record.BICYCLE || 0,
+                    PRIVATE: record.רכב_פרטי || record.PRIVATE || 0
+                })).filter(row => row.MUNICIPAL); // Filter out empty municipality names
+
+                document.getElementById('recordCount').textContent = allData.length;
+                document.getElementById('successMessage').querySelector('span:last-child').textContent = `נתונים נטענו בהצלחה מ-API! נמצאו ${allData.length} רשומות`;
+                document.getElementById('successMessage').classList.add('show');
+                document.getElementById('controlPanel').classList.add('show');
+
+                populateFilters();
+                populateMunicipalitySelect();
+
+                document.getElementById('loading').style.display = 'none';
+
+                setTimeout(() => {
+                    document.getElementById('successMessage').classList.remove('show');
+                }, 5000);
+
+            } catch (error) {
+                console.error('Error loading API data:', error);
+                alert('שגיאה בטעינת הנתונים מה-API. אנא נסה שוב.');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('noData').style.display = 'block';
+            }
+        }
+
+        // File Upload Handlers
+        const uploadArea = document.getElementById('uploadArea');
+        const apiArea = document.getElementById('apiArea');
+        const fileInput = document.getElementById('fileInput');
+
+        // API Area Click Handler
+        apiArea.addEventListener('click', loadApiData);
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.name.endsWith('.csv')) {
+                alert('אנא העלה קובץ CSV בלבד');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('noData').style.display = 'none';
+
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = `${(file.size / 1024).toFixed(2)} KB`;
+            document.getElementById('fileInfo').classList.add('show');
+
+            Papa.parse(file, {
+                header: true,
+                complete: function(results) {
+                    allData = results.data.filter(row => row.MUNICIPAL);
+                    document.getElementById('recordCount').textContent = allData.length;
+                    document.getElementById('successMessage').classList.add('show');
+                    document.getElementById('controlPanel').classList.add('show');
+                    populateFilters();
+                    populateMunicipalitySelect();
+                    document.getElementById('loading').style.display = 'none';
+                    
+                    setTimeout(() => {
+                        document.getElementById('successMessage').classList.remove('show');
+                    }, 5000);
+                },
+                error: function(error) {
+                    console.error('Error:', error);
+                    alert('שגיאה בקריאת הקובץ');
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('noData').style.display = 'block';
+                }
+            });
+        }
+
+        function removeFile() {
+            fileInput.value = '';
+            document.getElementById('fileInfo').classList.remove('show');
+            document.getElementById('controlPanel').classList.remove('show');
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('aiInsights').classList.remove('show');
+            document.getElementById('noData').style.display = 'block';
+            document.getElementById('successMessage').classList.remove('show');
+            allData = [];
+            selectedMunicipalities = [];
+        }
+
+        function populateFilters() {
+            const districts = [...new Set(allData.map(d => d.DISTRICT))].filter(d => d).sort();
+            const districtFilter = document.getElementById('districtFilter');
+            districtFilter.innerHTML = '<option value="">כל המחוזות</option>';
+            districts.forEach(district => {
+                districtFilter.innerHTML += `<option value="${district}">${district}</option>`;
+            });
+
+            const types = [...new Set(allData.map(d => d.MUNITYPE))].filter(t => t).sort();
+            const typeFilter = document.getElementById('typeFilter');
+            typeFilter.innerHTML = '<option value="">כל הסוגים</option>';
+            types.forEach(type => {
+                typeFilter.innerHTML += `<option value="${type}">${type}</option>`;
+            });
+
+            districtFilter.addEventListener('change', filterMunicipalities);
+            typeFilter.addEventListener('change', filterMunicipalities);
+            document.getElementById('minAccidents').addEventListener('change', filterMunicipalities);
+        }
+
+        function filterMunicipalities() {
+            const districtFilter = document.getElementById('districtFilter').value;
+            const typeFilter = document.getElementById('typeFilter').value;
+            const minAccidents = parseInt(document.getElementById('minAccidents').value) || 0;
+
+            let filtered = allData.filter(row => {
+                const matchDistrict = !districtFilter || row.DISTRICT === districtFilter;
+                const matchType = !typeFilter || row.MUNITYPE === typeFilter;
+                const matchMin = parseInt(row.SUMACCIDEN) >= minAccidents;
+                return matchDistrict && matchType && matchMin;
+            });
+
+            populateMunicipalitySelect(filtered);
+        }
+
+        function populateMunicipalitySelect(data = allData) {
+            const select = document.getElementById('municipalitySelect');
+            select.innerHTML = '';
+            
+            const municipalities = [...new Set(data.map(d => d.MUNICIPAL))].filter(m => m).sort();
+            
+            municipalities.forEach(muni => {
+                const muniData = data.find(d => d.MUNICIPAL === muni);
+                const option = document.createElement('option');
+                option.value = muni;
+                option.textContent = `${muni} (${muniData.SUMACCIDEN} תאונות)`;
+                select.appendChild(option);
+            });
+
+            select.addEventListener('change', function() {
+                Array.from(this.selectedOptions).forEach(option => {
+                    if (!selectedMunicipalities.includes(option.value)) {
+                        selectedMunicipalities.push(option.value);
+                    }
+                });
+                updateSelectedItems();
+            });
+        }
+
+        function updateSelectedItems() {
+            const container = document.getElementById('selectedItems');
+            container.innerHTML = '';
+            
+            selectedMunicipalities.forEach(muni => {
+                const item = document.createElement('div');
+                item.className = 'selected-item';
+                item.innerHTML = `
+                    <span>${muni}</span>
+                    <button onclick="removeSelection('${muni}')">×</button>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function removeSelection(muni) {
+            selectedMunicipalities = selectedMunicipalities.filter(m => m !== muni);
+            updateSelectedItems();
+        }
+
+        function clearSelection() {
+            selectedMunicipalities = [];
+            updateSelectedItems();
+            document.getElementById('municipalitySelect').selectedIndex = -1;
+        }
+
+        function analyzeData() {
+            if (allData.length === 0) {
+                alert('אנא העלה קובץ נתונים תחילה');
+                return;
+            }
+
+            if (selectedMunicipalities.length === 0) {
+                alert('אנא בחר לפחות רשות אחת לניתוח');
+                return;
+            }
+
+            document.getElementById('results').style.display = 'block';
+            document.getElementById('aiInsights').classList.remove('show');
+
+            const selectedData = allData.filter(row => 
+                selectedMunicipalities.includes(row.MUNICIPAL)
+            );
+
+            generateStats(selectedData);
+            generateCharts(selectedData);
+            generateMap(selectedData);
+            generateTable(selectedData);
+
+            setTimeout(() => {
+                document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        }
+
+        function generateStats(data) {
+            const statsGrid = document.getElementById('statsGrid');
+            statsGrid.innerHTML = '';
+
+            const totalAccidents = data.reduce((sum, row) => sum + parseInt(row.SUMACCIDEN || 0), 0);
+            const totalDead = data.reduce((sum, row) => sum + parseInt(row.DEAD || 0), 0);
+            const totalSevere = data.reduce((sum, row) => sum + parseInt(row.SEVER_INJ || 0), 0);
+            const totalSlight = data.reduce((sum, row) => sum + parseInt(row.SLIGH_INJ || 0), 0);
+            const totalInjured = data.reduce((sum, row) => sum + parseInt(row.INJTOTAL || 0), 0);
+            const avgIndex = (data.reduce((sum, row) => sum + parseFloat(row.ACC_INDEX || 0), 0) / data.length).toFixed(2);
+
+            const stats = [
+                { title: 'סך התאונות', value: totalAccidents.toLocaleString('he-IL'), subtitle: `ב-${data.length} רשויות`, color: 'blue' },
+                { title: 'הרוגים', value: totalDead.toLocaleString('he-IL'), subtitle: 'נפגעים קטלניים', color: 'red' },
+                { title: 'פצועים קשה', value: totalSevere.toLocaleString('he-IL'), subtitle: 'נפגעים חמורים', color: 'orange' },
+                { title: 'פצועים קל', value: totalSlight.toLocaleString('he-IL'), subtitle: 'נפגעים קלים', color: 'green' },
+                { title: 'סך הנפגעים', value: totalInjured.toLocaleString('he-IL'), subtitle: 'כל הנפגעים', color: 'purple' },
+                { title: 'מדד תאונתיות', value: avgIndex, subtitle: 'ממוצע משוקלל', color: 'pink' }
+            ];
+
+            stats.forEach(stat => {
+                statsGrid.innerHTML += `
+                    <div class="stat-card ${stat.color}">
+                        <h3>${stat.title}</h3>
+                        <div class="value">${stat.value}</div>
+                        <div class="subtitle">${stat.subtitle}</div>
+                    </div>
+                `;
+            });
+        }
+
+        function generateCharts(data) {
+            Object.values(charts).forEach(chart => chart.destroy());
+            charts = {};
+
+            // Accidents Chart
+            charts.accidents = new Chart(document.getElementById('accidentsChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.MUNICIPAL),
+                    datasets: [{
+                        label: 'סך תאונות',
+                        data: data.map(d => parseInt(d.SUMACCIDEN)),
+                        backgroundColor: '#0073EA',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'מספר תאונות'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'רשויות מקומיות'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Injuries Chart
+            charts.injuries = new Chart(document.getElementById('injuriesChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.MUNICIPAL),
+                    datasets: [
+                        { label: 'הרוגים', data: data.map(d => parseInt(d.DEAD)), backgroundColor: '#FF3838' },
+                        { label: 'פצועים קשה', data: data.map(d => parseInt(d.SEVER_INJ)), backgroundColor: '#FDAB3D' },
+                        { label: 'פצועים קל', data: data.map(d => parseInt(d.SLIGH_INJ)), backgroundColor: '#00CA72' }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            title: {
+                                display: true,
+                                text: 'רשויות מקומיות'
+                            }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'מספר נפגעים'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Index Chart
+            charts.index = new Chart(document.getElementById('indexChart'), {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.MUNICIPAL),
+                    datasets: [{
+                        label: 'מדד תאונתיות',
+                        data: data.map(d => parseFloat(d.ACC_INDEX)),
+                        backgroundColor: 'rgba(85, 89, 223, 0.1)',
+                        borderColor: '#5559DF',
+                        borderWidth: 3,
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: {
+                                    size: 12
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'מדד תאונתיות'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'רשויות מקומיות'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Vehicle Chart
+            const vehicleData = {
+                motorcycle: data.reduce((sum, d) => sum + parseInt(d.MOTORCYCLE || 0), 0),
+                truck: data.reduce((sum, d) => sum + parseInt(d.TRUCK || 0), 0),
+                bicycle: data.reduce((sum, d) => sum + parseInt(d.BICYCLE || 0), 0),
+                private: data.reduce((sum, d) => sum + parseInt(d.PRIVATE || 0), 0)
+            };
+
+            charts.vehicle = new Chart(document.getElementById('vehicleChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['אופנועים', 'משאיות', 'אופניים', 'רכב פרטי'],
+                    datasets: [{
+                        data: [vehicleData.motorcycle, vehicleData.truck, vehicleData.bicycle, vehicleData.private],
+                        backgroundColor: ['#FF158A', '#0073EA', '#FDAB3D', '#00CA72']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    size: 12
+                                },
+                                padding: 20
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function generateTable(data) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            data.forEach(row => {
+                const districtClass = getDistrictClass(row.DISTRICT);
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${row.MUNICIPAL}</strong></td>
+                        <td><span class="district-badge ${districtClass}">${row.DISTRICT}</span></td>
+                        <td>${parseInt(row.SUMACCIDEN).toLocaleString('he-IL')}</td>
+                        <td>${parseInt(row.DEAD).toLocaleString('he-IL')}</td>
+                        <td>${parseInt(row.SEVER_INJ).toLocaleString('he-IL')}</td>
+                        <td>${parseInt(row.SLIGH_INJ).toLocaleString('he-IL')}</td>
+                        <td>${parseInt(row.INJTOTAL).toLocaleString('he-IL')}</td>
+                        <td>${parseFloat(row.ACC_INDEX).toFixed(2)}</td>
+                        <td>${parseFloat(row.AreaSQKM).toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Initialize and generate map
+        let accidentsMap = null;
+
+        function generateMap(data) {
+            // Destroy existing map if it exists
+            if (accidentsMap) {
+                accidentsMap.remove();
+            }
+
+            // Initialize map centered on Israel
+            accidentsMap = L.map('accidentsMap').setView([31.7683, 35.2137], 8);
+
+            // Add OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(accidentsMap);
+
+            // District coordinates (approximate centers)
+            const districtCoords = {
+                'ירושלים': [31.7683, 35.2137],
+                'צפון': [32.7940, 35.5320],
+                'חיפה': [32.7940, 34.9896],
+                'מרכז': [32.0853, 34.7818],
+                'תל אביב': [32.0853, 34.7818],
+                'דרום': [31.0461, 34.8516]
+            };
+
+            // Add markers for each municipality
+            data.forEach(row => {
+                const coords = districtCoords[row.DISTRICT] || [31.7683, 35.2137];
+                const accidents = parseInt(row.SUMACCIDEN);
+                const index = parseFloat(row.ACC_INDEX);
+
+                // Calculate marker size based on accidents
+                const radius = Math.max(10, Math.min(30, accidents / 10));
+
+                // Calculate color based on accident index
+                let color = '#00CA72'; // Green for low
+                if (index > 1.5) color = '#FDAB3D'; // Orange for medium
+                if (index > 2.0) color = '#FF3838'; // Red for high
+
+                const marker = L.circleMarker(coords, {
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.7,
+                    radius: radius,
+                    weight: 2
+                }).addTo(accidentsMap);
+
+                // Create popup content
+                const popupContent = `
+                    <div style="text-align: right; direction: rtl; font-family: Arial, sans-serif;">
+                        <h4 style="margin: 0 0 8px 0; color: #323338;">${row.MUNICIPAL}</h4>
+                        <div style="font-size: 12px; line-height: 1.4;">
+                            <div><strong>מחוז:</strong> ${row.DISTRICT}</div>
+                            <div><strong>סך תאונות:</strong> ${accidents.toLocaleString('he-IL')}</div>
+                            <div><strong>הרוגים:</strong> ${parseInt(row.DEAD).toLocaleString('he-IL')}</div>
+                            <div><strong>פצועים קשה:</strong> ${parseInt(row.SEVER_INJ).toLocaleString('he-IL')}</div>
+                            <div><strong>מדד תאונתיות:</strong> ${index.toFixed(2)}</div>
+                            <div><strong>שטח:</strong> ${parseFloat(row.AreaSQKM).toFixed(2)} קמ״ר</div>
+                        </div>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+            });
+
+            // Add legend
+            const legend = L.control({ position: 'bottomright' });
+
+            legend.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'info legend');
+                div.style.background = 'white';
+                div.style.padding = '10px';
+                div.style.borderRadius = '8px';
+                div.style.boxShadow = '0 2px 10px rgba(0,0,0,0.1)';
+                div.style.fontSize = '12px';
+                div.style.direction = 'rtl';
+
+                div.innerHTML = `
+                    <h4 style="margin: 0 0 8px 0; color: #323338;">מקרא</h4>
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 12px; height: 12px; background: #00CA72; border-radius: 50%;"></div>
+                            <span>מדד נמוך (<1.5)</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 12px; height: 12px; background: #FDAB3D; border-radius: 50%;"></div>
+                            <span>מדד בינוני (1.5-2.0)</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 12px; height: 12px; background: #FF3838; border-radius: 50%;"></div>
+                            <span>מדד גבוה (>2.0)</span>
+                        </div>
+                    </div>
+                    <div style="margin-top: 8px; font-size: 11px; color: #676879;">
+                        גודל הנקודה = מספר תאונות
+                    </div>
+                `;
+
+                return div;
+            };
+
+            legend.addTo(accidentsMap);
+
+            // Fit map to show all markers
+            setTimeout(() => {
+                accidentsMap.invalidateSize();
+            }, 100);
+        }
+
+        function getDistrictClass(district) {
+            const map = {
+                'ירושלים': 'district-jerusalem',
+                'צפון': 'district-north',
+                'חיפה': 'district-haifa',
+                'מרכז': 'district-center',
+                'תל אביב': 'district-telaviv',
+                'דרום': 'district-south'
+            };
+            return map[district] || '';
+        }
+
+        // AI Insights Function
+        async function getAIInsights() {
+            if (selectedMunicipalities.length === 0) {
+                alert('אנא בחר רשויות לניתוח תחילה');
+                return;
+            }
+
+            const selectedData = allData.filter(row => 
+                selectedMunicipalities.includes(row.MUNICIPAL)
+            );
+
+            // Show AI insights section
+            const aiInsights = document.getElementById('aiInsights');
+            aiInsights.classList.add('show');
+            aiInsights.scrollIntoView({ behavior: 'smooth' });
+
+            const aiContent = document.getElementById('aiContent');
+            aiContent.innerHTML = `
+                <div class="ai-loading">
+                    <div class="ai-spinner"></div>
+                    <span>מנתח את הנתונים ומייצר תובנות מתקדמות...</span>
+                </div>
+            `;
+
+            // Prepare data for AI
+            const summary = {
+                municipalities: selectedData.map(d => ({
+                    name: d.MUNICIPAL,
+                    district: d.DISTRICT,
+                    accidents: parseInt(d.SUMACCIDEN),
+                    dead: parseInt(d.DEAD),
+                    severe: parseInt(d.SEVER_INJ),
+                    slight: parseInt(d.SLIGH_INJ),
+                    index: parseFloat(d.ACC_INDEX),
+                    area: parseFloat(d.AreaSQKM)
+                }))
+            };
+
+            const prompt = `אתה מומחה בטיחות בדרכים ומנתח נתוני תאונות דרכים בישראל. 
+            
+קיבלתי את הנתונים הבאים על ${selectedMunicipalities.length} רשויות מקומיות:
+
+${JSON.stringify(summary, null, 2)}
+
+אנא ספק ניתוח מקיף בעברית הכולל:
+1. סיכום כללי של המצב
+2. זיהוי רשויות בעייתיות (מדד תאונתיות גבוה)
+3. רשויות מצטיינות (מדד תאונתיות נמוך)
+4. השוואה בין המחוזות השונים
+5. המלצות קונקרטיות לשיפור הבטיחות
+6. מגמות מעניינות בנתונים
+
+התשובה צריכה להיות מפורטת, מקצועית ומבוססת נתונים. השתמש במספרים ובאחוזים.`;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{
+                                text: prompt
+                            }]
+                        }]
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
+                    const insights = data.candidates[0].content.parts[0].text;
+                    aiContent.innerHTML = insights;
+                } else {
+                    throw new Error('Invalid response from API');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                aiContent.innerHTML = `
+                    <div style="text-align: center;">
+                        <div style="font-size: 48px; margin-bottom: 16px;">⚠️</div>
+                        <div style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">שגיאה בקבלת תובנות AI</div>
+                        <div style="font-size: 14px; opacity: 0.9;">אנא נסה שוב מאוחר יותר</div>
+                    </div>
+                `;
+            }
+        }
+
+        function exportData() {
+            if (allData.length === 0 || selectedMunicipalities.length === 0) {
+                alert('אנא בחר רשויות לייצוא');
+                return;
+            }
+
+            const selectedData = allData.filter(row => 
+                selectedMunicipalities.includes(row.MUNICIPAL)
+            );
+
+            let csv = 'רשות,מחוז,סך תאונות,הרוגים,פצועים קשה,פצועים קל,סך נפגעים,מדד תאונתיות,שטח\n';
+            selectedData.forEach(row => {
+                csv += `${row.MUNICIPAL},${row.DISTRICT},${row.SUMACCIDEN},${row.DEAD},${row.SEVER_INJ},${row.SLIGH_INJ},${row.INJTOTAL},${row.ACC_INDEX},${row.AreaSQKM}\n`;
+            });
+
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'road_accidents_analysis.csv';
+            link.click();
+        }
+    </script>
+</body>
+</html>
